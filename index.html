@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1a73e8" />
+  <title>Asistente Agenda</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f4f9;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #1a73e8;
+      color: white;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    header h1 { font-size: 18px; font-weight: 500; }
+    header .subtitle { font-size: 12px; opacity: 0.8; }
+
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: white; display: flex; align-items: center;
+      justify-content: center; font-size: 20px; flex-shrink: 0;
+    }
+
+    .config-bar {
+      background: #fff3cd;
+      border-bottom: 1px solid #ffc107;
+      padding: 10px 16px;
+      font-size: 13px;
+      color: #856404;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .config-bar button {
+      background: #ffc107;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #333;
+      white-space: nowrap;
+    }
+
+    #config-panel {
+      background: white;
+      padding: 16px;
+      border-bottom: 1px solid #e0e0e0;
+      display: none;
+    }
+
+    #config-panel.open { display: block; }
+
+    #config-panel label {
+      font-size: 12px;
+      color: #666;
+      display: block;
+      margin-bottom: 4px;
+      margin-top: 12px;
+    }
+
+    #config-panel label:first-child { margin-top: 0; }
+
+    #config-panel input {
+      width: 100%;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: #333;
+    }
+
+    #config-panel input:focus { outline: none; border-color: #1a73e8; }
+
+    .btn-guardar {
+      margin-top: 14px;
+      width: 100%;
+      background: #1a73e8;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-google {
+      margin-top: 10px;
+      width: 100%;
+      background: white;
+      color: #333;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .msg.user {
+      background: #1a73e8;
+      color: white;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.assistant {
+      background: white;
+      color: #333;
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+
+    .msg.assistant.loading {
+      color: #999;
+      font-style: italic;
+    }
+
+    .msg .evento-card {
+      background: #e8f0fe;
+      border-left: 3px solid #1a73e8;
+      border-radius: 6px;
+      padding: 8px 12px;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+
+    .msg .evento-card strong { color: #1a73e8; display: block; margin-bottom: 2px; }
+
+    .input-area {
+      background: white;
+      border-top: 1px solid #e0e0e0;
+      padding: 12px 16px;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    #texto-input {
+      flex: 1;
+      border: 1.5px solid #ddd;
+      border-radius: 24px;
+      padding: 12px 16px;
+      font-size: 15px;
+      resize: none;
+      max-height: 120px;
+      line-height: 1.4;
+      font-family: inherit;
+      color: #333;
+    }
+
+    #texto-input:focus { outline: none; border-color: #1a73e8; }
+
+    .btn-send, .btn-mic {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 20px;
+      transition: transform 0.1s;
+    }
+
+    .btn-send { background: #1a73e8; color: white; }
+    .btn-send:active { transform: scale(0.92); }
+    .btn-mic { background: #f0f4f9; color: #333; border: 1.5px solid #ddd; }
+    .btn-mic.grabando { background: #ea4335; color: white; border-color: #ea4335; animation: pulse 1s infinite; }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+    .quick-actions {
+      display: flex;
+      gap: 8px;
+      padding: 0 16px 10px;
+      overflow-x: auto;
+      background: white;
+    }
+
+    .quick-btn {
+      background: #e8f0fe;
+      color: #1a73e8;
+      border: none;
+      border-radius: 16px;
+      padding: 8px 14px;
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .quick-btn:active { background: #d2e3fc; }
+
+    .empty-state {
+      text-align: center;
+      color: #999;
+      font-size: 14px;
+      padding: 40px 20px;
+      line-height: 1.8;
+    }
+
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="avatar">🗓️</div>
+  <div>
+    <h1>Asistente Agenda</h1>
+    <div class="subtitle">Powered by Gemini</div>
+  </div>
+  <div style="margin-left:auto">
+    <button onclick="toggleConfig()" style="background:rgba(255,255,255,0.2);border:none;border-radius:8px;color:white;padding:8px 12px;cursor:pointer;font-size:13px;">⚙️ Config</button>
+  </div>
+</header>
+
+<div class="config-bar" id="config-bar">
+  ⚠️ Configurá tu API key de Gemini y conectá Google Calendar para empezar
+  <button onclick="toggleConfig()">Configurar</button>
+</div>
+
+<div id="config-panel">
+  <label>API Key de Gemini</label>
+  <input type="password" id="gemini-key" placeholder="AIza..." />
+
+  <label>Google Calendar — Client ID</label>
+  <input type="text" id="google-client-id" placeholder="xxxxx.apps.googleusercontent.com" />
+
+  <button class="btn-guardar" onclick="guardarConfig()">Guardar configuración</button>
+  <button class="btn-google" onclick="conectarGoogle()">
+    <span>🔗</span> Conectar con Google Calendar
+  </button>
+</div>
+
+<div class="chat" id="chat">
+  <div class="empty-state">
+    <div class="icon">🗓️</div>
+    <strong>Hola! Soy tu asistente de agenda.</strong><br>
+    Escribí o dictá lo que necesitás.<br><br>
+    <em>"Reunión con Juan el viernes a las 18hs"</em><br>
+    <em>"Qué tengo mañana?"</em><br>
+    <em>"Recordame llamar al médico el lunes"</em>
+  </div>
+</div>
+
+<div class="quick-actions">
+  <button class="quick-btn" onclick="accionRapida('¿Qué tengo hoy?')">📅 Hoy</button>
+  <button class="quick-btn" onclick="accionRapida('¿Qué tengo mañana?')">📆 Mañana</button>
+  <button class="quick-btn" onclick="accionRapida('¿Qué tengo esta semana?')">🗓️ Semana</button>
+  <button class="quick-btn" onclick="accionRapida('Nuevo evento')">➕ Nuevo evento</button>
+</div>
+
+<div class="input-area">
+  <textarea id="texto-input" rows="1" placeholder="Escribí o dictá..." oninput="autoResize(this)" onkeydown="enterSend(event)"></textarea>
+  <button class="btn-mic" id="btn-mic" onclick="toggleGrabacion()">🎤</button>
+  <button class="btn-send" onclick="enviarMensaje()">➤</button>
+</div>
+
+<script>
+  // ── Estado global ──────────────────────────────────────────
+  let config = {
+    geminiKey: localStorage.getItem('geminiKey') || '',
+    googleClientId: localStorage.getItem('googleClientId') || '',
+    googleToken: localStorage.getItem('googleToken') || ''
+  };
+
+  let grabando = false;
+  let recognition = null;
+  let gapiLoaded = false;
+
+  const fechaHoy = new Date().toLocaleDateString('es-AR', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  // ── Init ───────────────────────────────────────────────────
+  window.onload = () => {
+    if (config.geminiKey) {
+      document.getElementById('gemini-key').value = config.geminiKey;
+      document.getElementById('config-bar').style.display = 'none';
+    }
+    if (config.googleClientId) {
+      document.getElementById('google-client-id').value = config.googleClientId;
+    }
+    cargarGapi();
+  };
+
+  // ── Config ─────────────────────────────────────────────────
+  function toggleConfig() {
+    document.getElementById('config-panel').classList.toggle('open');
+  }
+
+  function guardarConfig() {
+    config.geminiKey = document.getElementById('gemini-key').value.trim();
+    config.googleClientId = document.getElementById('google-client-id').value.trim();
+    localStorage.setItem('geminiKey', config.geminiKey);
+    localStorage.setItem('googleClientId', config.googleClientId);
+    document.getElementById('config-bar').style.display = 'none';
+    document.getElementById('config-panel').classList.remove('open');
+    agregarMensaje('assistant', '✅ Configuración guardada. Ahora conectá Google Calendar con el botón de configuración.');
+  }
+
+  // ── Google API ─────────────────────────────────────────────
+  function cargarGapi() {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.onload = () => { gapiLoaded = true; };
+    document.head.appendChild(script);
+  }
+
+  function conectarGoogle() {
+    if (!config.googleClientId) {
+      alert('Primero guardá el Client ID de Google.');
+      return;
+    }
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: config.googleClientId,
+      scope: 'https://www.googleapis.com/auth/calendar',
+      callback: (response) => {
+        if (response.access_token) {
+          config.googleToken = response.access_token;
+          localStorage.setItem('googleToken', response.access_token);
+          agregarMensaje('assistant', '✅ ¡Google Calendar conectado! Ya podés crear y consultar eventos.');
+          document.getElementById('config-panel').classList.remove('open');
+        }
+      }
+    });
+    client.requestAccessToken();
+  }
+
+  // ── Chat ───────────────────────────────────────────────────
+  function agregarMensaje(rol, texto, extra) {
+    const chat = document.getElementById('chat');
+    const empty = chat.querySelector('.empty-state');
+    if (empty) empty.remove();
+
+    const div = document.createElement('div');
+    div.className = `msg ${rol}`;
+    div.innerHTML = texto;
+    if (extra) div.innerHTML += extra;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+    return div;
+  }
+
+  function accionRapida(texto) {
+    document.getElementById('texto-input').value = texto;
+    enviarMensaje();
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  function enterSend(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarMensaje(); }
+  }
+
+  async function enviarMensaje() {
+    const input = document.getElementById('texto-input');
+    const texto = input.value.trim();
+    if (!texto) return;
+
+    agregarMensaje('user', texto);
+    input.value = '';
+    input.style.height = 'auto';
+
+    if (!config.geminiKey) {
+      agregarMensaje('assistant', '⚠️ Configurá tu API key de Gemini primero (botón ⚙️ Config).');
+      return;
+    }
+
+    const loadingMsg = agregarMensaje('assistant', '⏳ Procesando...', '');
+    loadingMsg.classList.add('loading');
+
+    try {
+      const respuesta = await procesarConGemini(texto);
+      loadingMsg.remove();
+      await ejecutarAccion(respuesta);
+    } catch (e) {
+      loadingMsg.remove();
+      agregarMensaje('assistant', `❌ Error: ${e.message}`);
+    }
+  }
+
+  // ── Gemini ─────────────────────────────────────────────────
+  async function procesarConGemini(texto) {
+    const ahora = new Date();
+    const prompt = `Sos un asistente de agenda personal. Hoy es ${fechaHoy}.
+El usuario te dice: "${texto}"
+
+Analizá el mensaje y respondé ÚNICAMENTE con un JSON (sin backticks) con este formato:
+{
+  "accion": "crear_evento" | "consultar_agenda" | "eliminar_evento" | "responder",
+  "respuesta_texto": "lo que le vas a decir al usuario en español informal",
+  "evento": {
+    "titulo": "nombre del evento",
+    "fecha_inicio": "2026-04-09T18:00:00",
+    "fecha_fin": "2026-04-09T19:00:00",
+    "descripcion": "descripcion opcional",
+    "recordatorio_minutos": 30
+  },
+  "consulta_desde": "2026-04-09T00:00:00",
+  "consulta_hasta": "2026-04-09T23:59:59"
+}
+
+Reglas:
+- Para "crear_evento" completá el objeto "evento" con fechas en formato ISO 8601
+- Para "consultar_agenda" completá "consulta_desde" y "consulta_hasta"
+- Para "eliminar_evento" poné el titulo en evento.titulo
+- Para "responder" solo completá "respuesta_texto"
+- Si el usuario no especifica hora, usá 09:00 como default
+- Los eventos duran 1 hora por defecto
+- Año actual: ${ahora.getFullYear()}`;
+
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${config.geminiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }]
+      })
+    });
+
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error.message);
+    let texto_resp = data.candidates[0].content.parts[0].text.trim();
+    texto_resp = texto_resp.replace(/```json|```/g, '').trim();
+    return JSON.parse(texto_resp);
+  }
+
+  // ── Acciones ───────────────────────────────────────────────
+  async function ejecutarAccion(resp) {
+    switch(resp.accion) {
+      case 'crear_evento':
+        await crearEvento(resp);
+        break;
+      case 'consultar_agenda':
+        await consultarAgenda(resp);
+        break;
+      case 'eliminar_evento':
+        agregarMensaje('assistant', resp.respuesta_texto + '<br><small>⚠️ Eliminación próximamente disponible.</small>');
+        break;
+      default:
+        agregarMensaje('assistant', resp.respuesta_texto);
+    }
+  }
+
+  async function crearEvento(resp) {
+    if (!config.googleToken) {
+      agregarMensaje('assistant', `${resp.respuesta_texto}<br><br>⚠️ Conectá Google Calendar primero (⚙️ Config → Conectar con Google Calendar).`);
+      return;
+    }
+
+    const ev = resp.evento;
+    const evento = {
+      summary: ev.titulo,
+      description: ev.descripcion || '',
+      start: { dateTime: ev.fecha_inicio, timeZone: 'America/Argentina/Buenos_Aires' },
+      end: { dateTime: ev.fecha_fin, timeZone: 'America/Argentina/Buenos_Aires' },
+      reminders: {
+        useDefault: false,
+        overrides: [{ method: 'popup', minutes: ev.recordatorio_minutos || 30 }]
+      }
+    };
+
+    const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${config.googleToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(evento)
+    });
+
+    if (r.status === 401) {
+      config.googleToken = '';
+      localStorage.removeItem('googleToken');
+      agregarMensaje('assistant', '⚠️ Tu sesión de Google expiró. Volvé a conectar desde ⚙️ Config.');
+      return;
+    }
+
+    const data = await r.json();
+    if (data.id) {
+      const inicio = new Date(ev.fecha_inicio).toLocaleString('es-AR', { weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' });
+      agregarMensaje('assistant', resp.respuesta_texto,
+        `<div class="evento-card"><strong>📅 ${ev.titulo}</strong>${inicio}<br>🔔 Recordatorio: ${ev.recordatorio_minutos || 30} min antes</div>`);
+    } else {
+      agregarMensaje('assistant', `❌ No se pudo crear el evento: ${data.error?.message || 'error desconocido'}`);
+    }
+  }
+
+  async function consultarAgenda(resp) {
+    if (!config.googleToken) {
+      agregarMensaje('assistant', `${resp.respuesta_texto}<br><br>⚠️ Conectá Google Calendar primero.`);
+      return;
+    }
+
+    const desde = encodeURIComponent(new Date(resp.consulta_desde).toISOString());
+    const hasta = encodeURIComponent(new Date(resp.consulta_hasta).toISOString());
+
+    const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${desde}&timeMax=${hasta}&singleEvents=true&orderBy=startTime&maxResults=20`, {
+      headers: { 'Authorization': `Bearer ${config.googleToken}` }
+    });
+
+    if (r.status === 401) {
+      config.googleToken = '';
+      localStorage.removeItem('googleToken');
+      agregarMensaje('assistant', '⚠️ Tu sesión de Google expiró. Volvé a conectar desde ⚙️ Config.');
+      return;
+    }
+
+    const data = await r.json();
+    const items = data.items || [];
+
+    if (items.length === 0) {
+      agregarMensaje('assistant', resp.respuesta_texto + '<br><br>📭 No tenés eventos en ese período.');
+      return;
+    }
+
+    let cards = '';
+    items.forEach(ev => {
+      const inicio = ev.start.dateTime
+        ? new Date(ev.start.dateTime).toLocaleString('es-AR', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })
+        : new Date(ev.start.date).toLocaleDateString('es-AR', { weekday:'short', day:'numeric', month:'short' });
+      cards += `<div class="evento-card"><strong>📅 ${ev.summary}</strong>${inicio}</div>`;
+    });
+
+    agregarMensaje('assistant', resp.respuesta_texto, cards);
+  }
+
+  // ── Reconocimiento de voz ──────────────────────────────────
+  function toggleGrabacion() {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      alert('Tu navegador no soporta reconocimiento de voz. Usá Chrome.');
+      return;
+    }
+
+    if (grabando) {
+      recognition.stop();
+      return;
+    }
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SR();
+    recognition.lang = 'es-AR';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => {
+      grabando = true;
+      document.getElementById('btn-mic').classList.add('grabando');
+      document.getElementById('btn-mic').textContent = '⏹';
+    };
+
+    recognition.onresult = (e) => {
+      const transcripcion = e.results[0][0].transcript;
+      document.getElementById('texto-input').value = transcripcion;
+      autoResize(document.getElementById('texto-input'));
+    };
+
+    recognition.onend = () => {
+      grabando = false;
+      document.getElementById('btn-mic').classList.remove('grabando');
+      document.getElementById('btn-mic').textContent = '🎤';
+      if (document.getElementById('texto-input').value.trim()) {
+        setTimeout(() => enviarMensaje(), 300);
+      }
+    };
+
+    recognition.onerror = (e) => {
+      grabando = false;
+      document.getElementById('btn-mic').classList.remove('grabando');
+      document.getElementById('btn-mic').textContent = '🎤';
+    };
+
+    recognition.start();
+  }
+</script>
+
+</body>
+</html>
